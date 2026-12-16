@@ -1,0 +1,97 @@
+enum EnchantmentId {
+    Protection = 0,
+    Fire_Protection,
+    Feather_Falling,
+    Blast_Protection,
+    Projectile_Protection,
+    Respiration,
+    Aqua_Affinity,
+    Thorns,
+    Depth_Strider,
+    Sharpness,
+    Smite,
+    Bane_of_Arthropods,
+    Knockback,
+    Fire_Aspect,
+    Looting,
+    Sweeping_Edge,
+    Efficiency,
+    Silk_Touch,
+    Unbreaking,
+    Fortune,
+    Power,
+    Punch,
+    Flame,
+    Infinity,
+    Luck_of_the_Sea,
+    Lure,
+    Loyalty,
+    Impaling,
+    Riptide,
+    Channeling,
+    Multishot,
+    Quick_Charge,
+    Piercing,
+    Density,
+    Breach,
+    Lunge,
+    Curse_of_Binding,
+    Curse_of_Vanishing,
+    Frost_Walker,
+    Mending
+};
+
+struct Enchantment {
+    const char *name;
+    int maxLvl;
+    bool doublePrice;
+};
+
+struct Trade {
+    int rolledEnch;
+    int rolledLevel;
+    int rolledPrice;
+};
+
+struct Enchantment enchantments[] = {
+    {"Protection", 4},
+    {"Fire_Protection", 4},
+    {"Feather_Falling", 4},
+    {"Blast_Protection", 4},
+    {"Projectile_Protection", 4},
+    {"Respiration", 3},
+    {"Aqua_Affinity", 1},
+    {"Thorns", 3},
+    {"Depth_Strider", 3},
+    {"Sharpness", 5},
+    {"Smite", 5},
+    {"Bane_of_Arthropods", 5},
+    {"Knockback", 2},
+    {"Fire_Aspect", 2},
+    {"Looting", 3},
+    {"Sweeping_Edge", 3},
+    {"Efficiency", 5},
+    {"Silk_Touch", 1},
+    {"Unbreaking", 3},
+    {"Fortune", 3},
+    {"Power", 5},
+    {"Punch", 2},
+    {"Flame", 1},
+    {"Infinity", 1},
+    {"Luck_of_the_Sea", 3},
+    {"Lure", 3},
+    {"Loyalty", 3},
+    {"Impaling", 5},
+    {"Riptide", 3},
+    {"Channeling", 1},
+    {"Multishot", 1},
+    {"Quick_Charge", 3},
+    {"Piercing", 4},
+    {"Density", 5},
+    {"Breach", 4},
+    {"Lunge", 3},
+    {"Curse_of_Binding", 1, true},
+    {"Curse_of_Vanishing", 1, true},
+    {"Frost_Walker", 2, true},
+    {"Mending", 1, true},
+};
