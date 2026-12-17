@@ -297,14 +297,13 @@ void calculatorUse() {
         if (GuiButton((Rectangle){600/2 + 128, 200+120, 64, 32}, "Done")) {
             mainSeedHolder = copySeedHolder;
             advancesToDesiredTrade = 0;
-            
         }
     }
     
     if (advancesToDesiredTrade == -1) {
         DrawText("Trade Not Found In 50000 Advances", 100, 150, 20, BLACK);
     }
-    else {
+    else if (advancesToDesiredTrade > 0) {
         DrawText(TextFormat("Advances Required %d", advancesToDesiredTrade), 100, 150, 20, BLACK);
     }
 }
