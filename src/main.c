@@ -73,6 +73,7 @@ int main() {
                         if (TextLength(str) < 32) {
                             TextCopy(seedText, str);
                         }
+                        UnloadFileText(str);
                     }
                     else {
                         
@@ -120,7 +121,7 @@ int main() {
             if (GuiButton((Rectangle){100, 100+160, 32, 32}, "Send")) {
                 char *ptr = NULL;
                 inputtedSeedValue = strtoll(seedText, &ptr, 10);
-                
+                TraceLog(LOG_INFO, TextFormat("%lld", inputtedSeedValue));
                 if (seedText != ptr) {
                     calculateSeeds();
                     seedInputted = true;
@@ -172,7 +173,7 @@ void findExactSeeds() {
         if (matches.matchesCount == 0) {
             failedToFindSeed = false;
             copySeedHolder = mainSeedHolder;
-            for (int i = 0; i<1000000; ++i) {
+            for (int i = 0; i<100000; ++i) {
                 if (findNextTrade(&copySeedHolder, &trade)) {
                     if (trade.rolledEnch == selectedEnchant && trade.rolledLevel == selectedLevel && trade.rolledPrice == selectedPrice) {
                         matches.seeds[matches.matchesCount].seedLo.data.seedVal = copySeedHolder.seedLo.data.seedVal;
