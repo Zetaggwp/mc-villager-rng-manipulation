@@ -63,31 +63,39 @@ int main() {
     
     while (!WindowShouldClose()) {
         if (!sequenceFileLoaded && !seedInputted) {
-            if (IsFileDropped()) 
-            {
+            if (IsFileDropped()) {
                 FilePathList droppedFiles = LoadDroppedFiles();
                 
                 if (droppedFiles.count == 1) // Only support one file dropped
                 {
-                    fileData = LoadFileData(droppedFiles.paths[0], &readBytes);
-                    
-                    int textAt = findByteSequence(fileData, readBytes, "librarian/level_1", TextLength("librarian/level_1"));
-                    if (textAt != -1) {
-                        textAt += 0x1E;
-                        for (int i = 7; i>=0; --i) {   
-                            mainSeedHolder.seedLo.data.seedArr[i] = fileData[textAt++];
+                    if (IsFileExtension(droppedFiles.paths[0], ".txt")) {
+                        char *str = LoadFileText(droppedFiles.paths[0]);
+                        if (TextLength(str) < 32) {
+                            TextCopy(seedText, str);
                         }
-                        
-                        for (int i = 7; i>=0; --i) {   
-                            mainSeedHolder.seedHi.data.seedArr[i] = fileData[textAt++];
-                        }
-                        sequenceFileLoaded = true;
-                        UnloadFileData(fileData);
                     }
                     else {
-                        sequenceFileLoaded = false;
+                        
+                        fileData = LoadFileData(droppedFiles.paths[0], &readBytes);
+                        
+                        int textAt = findByteSequence(fileData, readBytes, "librarian/level_1", TextLength("librarian/level_1"));
+                        if (textAt != -1) {
+                            textAt += 0x1E;
+                            for (int i = 7; i>=0; --i) {   
+                                mainSeedHolder.seedLo.data.seedArr[i] = fileData[textAt++];
+                            }
+                            
+                            for (int i = 7; i>=0; --i) {   
+                                mainSeedHolder.seedHi.data.seedArr[i] = fileData[textAt++];
+                            }
+                            sequenceFileLoaded = true;
+                            UnloadFileData(fileData);
+                        }
+                        else {
+                            sequenceFileLoaded = false;
+                        }
+                        
                     }
-                    
                 }
                 
                 UnloadDroppedFiles(droppedFiles);    // Unload filepaths from memory
@@ -101,8 +109,11 @@ int main() {
         DrawText("Made by Zetaggwp", 10, 10, 10, BLACK);
         
         if (!sequenceFileLoaded && !seedInputted) {
-            DrawText("Drop your file", 100, 100, 20, BLACK);
-            DrawText("Or input your seed", 100, 100+60, 20, BLACK);
+            DrawText("Drop your file", 128, 100, 20, BLACK);
+            DrawText("Or input your seed manually", 128, 100+60, 20, BLACK);
+            
+            DrawText("To paste Seed, drop TXT File", 128, 10, 10, BLACK);
+            DrawText("With Written Seed In it. Sorry", 128, 40, 10, BLACK);
             
             GuiTextBox((Rectangle){100, 100+120, 320, 32}, seedText, 32, true);
             
@@ -306,4 +317,4 @@ void calculatorUse() {
     else if (advancesToDesiredTrade > 0) {
         DrawText(TextFormat("Advances Required %d", advancesToDesiredTrade), 100, 150, 20, BLACK);
     }
-}
+}                                
