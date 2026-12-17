@@ -4,10 +4,15 @@
 #undef RAYGUI_IMPLEMENTATION
 #include <stdlib.h>
 
+#if defined(PLATFORM_WEB)
+    #include <emscripten/emscripten.h>
+#endif
+
 #include "xoroshiro128++.c"
 #include "trade.c"
 #include "search.c"
 
+void calculatorUse();
 void calculateSeeds();
 void findExactSeeds();
 
@@ -24,6 +29,9 @@ bool sequenceFileLoaded = false;
 unsigned char *fileData = 0;
 int readBytes = 0;
 
+char logHolder[10*1024*1024] = {0};
+int logHolderIndex = 0;
+
 bool seedInputted = false;
 char seedText[32] = {0};
 bool editText = false;
@@ -32,7 +40,7 @@ bool exactSeedFound = false;
 bool failedToFindSeed = false;
 
 int advancesToDesiredTrade = 0;
-
+bool saveLog = false;
 
 struct SeedHolderMatches {
     struct SeedHolder seeds[1024];
@@ -54,7 +62,6 @@ int main() {
     
     
     while (!WindowShouldClose()) {
-        
         if (!sequenceFileLoaded && !seedInputted) {
             if (IsFileDropped()) 
             {
@@ -75,9 +82,9 @@ int main() {
                             mainSeedHolder.seedHi.data.seedArr[i] = fileData[textAt++];
                         }
                         sequenceFileLoaded = true;
+                        UnloadFileData(fileData);
                     }
                     else {
-                        
                         sequenceFileLoaded = false;
                     }
                     
@@ -91,11 +98,13 @@ int main() {
         BeginDrawing();
         ClearBackground(RAYWHITE);
         
+        DrawText("Made by Zetaggwp", 10, 10, 10, BLACK);
+        
         if (!sequenceFileLoaded && !seedInputted) {
             DrawText("Drop your file", 100, 100, 20, BLACK);
             DrawText("Or input your seed", 100, 100+60, 20, BLACK);
             
-            GuiTextBox((Rectangle){100, 100+120, 320, 32}, seedText, 32, &editText);
+            GuiTextBox((Rectangle){100, 100+120, 320, 32}, seedText, 32, true);
             
             if (GuiButton((Rectangle){100, 100+160, 32, 32}, "Send")) {
                 char *ptr = NULL;
@@ -108,71 +117,13 @@ int main() {
             }
         }
         else if (sequenceFileLoaded) {
-            
-            const char *enchantNameArray = "Protection;Fire_Protection;Feather_Falling;Blast_Protection;Projectile_Protection;Respiration;Aqua_Affinity;Thorns;Depth_Strider;Sharpness;Smite;Bane_of_Arthropods;Knockback;Fire_Aspect;Looting;Sweeping_Edge;Efficiency;Silk_Touch;Unbreaking;Fortune;Power;Punch;Flame;Infinity;Luck_of_the_Sea;Lure;Loyalty;Impaling;Riptide;Channeling;Multishot;Quick_Charge;Piercing;Density;Breach;Lunge;Curse_of_Binding;Curse_of_Vanishing;Frost_Walker;Mending";
-            
-            GuiListView((Rectangle){20, 100, 240, 32*3}, enchantNameArray, &scrollIndex, &selectedEnchant);
-            
-            GuiSpinner((Rectangle){300, 100, 128, 32}, "Max Price", &selectedPrice, 5, 64, true);
-            
-            GuiSpinner((Rectangle){460, 100, 128, 32}, "Level", &selectedLevel, 1, 5, false);
-            
-            if (GuiButton((Rectangle){600/2, 100+120, 32, 32}, "Search")) {
-                copySeedHolder = mainSeedHolder;
-                advancesToDesiredTrade = -1;
-                for (int i = 1; i<=50000; ++i) { 
-                    if (findNextTrade(&copySeedHolder, &trade)) {
-                        TraceLog(LOG_INFO, TextFormat("Iteration %d: Ench %s, Lvl %d, Price %d", i, enchantments[trade.rolledEnch].name, trade.rolledLevel, trade.rolledPrice));
-                        if (trade.rolledEnch == selectedEnchant && trade.rolledLevel == selectedLevel && trade.rolledPrice <= selectedPrice) {
-                            TraceLog(LOG_INFO, TextFormat("Iteration %d: Ench %s, Lvl %d, Price %d", i, enchantments[trade.rolledEnch].name, trade.rolledLevel, trade.rolledPrice));
-                            advancesToDesiredTrade = i;
-                            break;
-                        }
-                    }
-                }
-            }
-            if (advancesToDesiredTrade == -1) {
-                DrawText("Trade Not Found In 50000 Advances", 100, 50, 20, BLACK);
-            }
-            else {
-                DrawText(TextFormat("Advances Required %d", advancesToDesiredTrade), 100, 50, 20, BLACK);
-            }
+            calculatorUse();
         }
         else if (seedInputted && !exactSeedFound) {
-            
             findExactSeeds();
-            
         }
         else if (exactSeedFound) {
-            
-            const char *enchantNameArray = "Protection;Fire_Protection;Feather_Falling;Blast_Protection;Projectile_Protection;Respiration;Aqua_Affinity;Thorns;Depth_Strider;Sharpness;Smite;Bane_of_Arthropods;Knockback;Fire_Aspect;Looting;Sweeping_Edge;Efficiency;Silk_Touch;Unbreaking;Fortune;Power;Punch;Flame;Infinity;Luck_of_the_Sea;Lure;Loyalty;Impaling;Riptide;Channeling;Multishot;Quick_Charge;Piercing;Density;Breach;Lunge;Curse_of_Binding;Curse_of_Vanishing;Frost_Walker;Mending";
-            
-            GuiListView((Rectangle){20, 100, 240, 32*3}, enchantNameArray, &scrollIndex, &selectedEnchant);
-            
-            GuiSpinner((Rectangle){300, 100, 128, 32}, "Max Price", &selectedPrice, 5, 64, true);
-            
-            GuiSpinner((Rectangle){460, 100, 128, 32}, "Level", &selectedLevel, 1, 5, false);
-            
-            if (GuiButton((Rectangle){600/2, 100+120, 32, 32}, "Search")) {
-                copySeedHolder = mainSeedHolder;
-                advancesToDesiredTrade = -1;
-                for (int i = 1; i<=50000; ++i) { 
-                    if (findNextTrade(&copySeedHolder, &trade)) {
-                        TraceLog(LOG_INFO, TextFormat("Iteration %d: Ench %s, Lvl %d, Price %d", i, enchantments[trade.rolledEnch].name, trade.rolledLevel, trade.rolledPrice));
-                        if (trade.rolledEnch == selectedEnchant && trade.rolledLevel == selectedLevel && trade.rolledPrice <= selectedPrice) {
-                            TraceLog(LOG_INFO, TextFormat("Iteration %d: Ench %s, Lvl %d, Price %d", i, enchantments[trade.rolledEnch].name, trade.rolledLevel, trade.rolledPrice));
-                            advancesToDesiredTrade = i;
-                            break;
-                        }
-                    }
-                }
-            }
-            if (advancesToDesiredTrade == -1) {
-                DrawText("Trade Not Found In 50000 Advances", 100, 50, 20, BLACK);
-            }
-            else {
-                DrawText(TextFormat("Advances Required %d", advancesToDesiredTrade), 100, 50, 20, BLACK);
-            }
+            calculatorUse();
         }
         
         EndDrawing();
@@ -184,34 +135,37 @@ void findExactSeeds() {
     
     const char *enchantNameArray = "Protection;Fire_Protection;Feather_Falling;Blast_Protection;Projectile_Protection;Respiration;Aqua_Affinity;Thorns;Depth_Strider;Sharpness;Smite;Bane_of_Arthropods;Knockback;Fire_Aspect;Looting;Sweeping_Edge;Efficiency;Silk_Touch;Unbreaking;Fortune;Power;Punch;Flame;Infinity;Luck_of_the_Sea;Lure;Loyalty;Impaling;Riptide;Channeling;Multishot;Quick_Charge;Piercing;Density;Breach;Lunge;Curse_of_Binding;Curse_of_Vanishing;Frost_Walker;Mending";
     
+    DrawText("Insert Observed Trade", 100, 50, 20, BLACK);
+    
     if (failedToFindSeed) {
-        DrawText("Seed Not Found, Try Again", 100, 50, 20, BLACK);
+        DrawText("Seed Not Found, Try Again", 100, 150, 20, BLACK);
     }
     
-    if (matches.matchesCount != 0) DrawText(TextFormat("Possible Seeds %d", matches.matchesCount), 100, 50, 20, BLACK);
+    if (matches.matchesCount != 0) DrawText(TextFormat("Possible Seeds %d", matches.matchesCount), 100, 150, 20, BLACK);
     
-    GuiListView((Rectangle){20, 100, 240, 32*3}, enchantNameArray, &scrollIndex, &selectedEnchant);
+    GuiListView((Rectangle){20, 200, 240, 32*3}, enchantNameArray, &scrollIndex, &selectedEnchant);
     
-    GuiSpinner((Rectangle){300, 100, 128, 32}, "Price", &selectedPrice, 5, 64, true);
+    GuiSpinner((Rectangle){300, 200, 128, 32}, "Price", &selectedPrice, 5, 64, true);
     
-    GuiSpinner((Rectangle){460, 100, 128, 32}, "Level", &selectedLevel, 1, 5, false);
+    GuiSpinner((Rectangle){460, 200, 128, 32}, "Level", &selectedLevel, 1, 5, false);
     
     if (matches.matchesCount != 0) {
-        if (GuiButton((Rectangle){600/2 - 128, 100+120, 64, 32}, "None")) {
+        if (GuiButton((Rectangle){600/2 - 128, 200+120, 64, 32}, "None")) {
             for (int i = 0; i<matches.matchesCount; ++i) {
                 findNextTrade(&matches.seeds[i], &trade);
             }
         }
     }
     
-    if (GuiButton((Rectangle){600/2, 100+120, 64, 32}, "Match")) {
+    if (GuiButton((Rectangle){600/2, 200+120, 64, 32}, "Match")) {
         if (matches.matchesCount == 0) {
             failedToFindSeed = false;
-            for (int i = 0; i<100000; ++i) {
-                if (findNextTrade(&mainSeedHolder, &trade)) {
+            copySeedHolder = mainSeedHolder;
+            for (int i = 0; i<1000000; ++i) {
+                if (findNextTrade(&copySeedHolder, &trade)) {
                     if (trade.rolledEnch == selectedEnchant && trade.rolledLevel == selectedLevel && trade.rolledPrice == selectedPrice) {
-                        matches.seeds[matches.matchesCount].seedLo.data.seedVal = mainSeedHolder.seedLo.data.seedVal;
-                        matches.seeds[matches.matchesCount].seedHi.data.seedVal = mainSeedHolder.seedHi.data.seedVal;
+                        matches.seeds[matches.matchesCount].seedLo.data.seedVal = copySeedHolder.seedLo.data.seedVal;
+                        matches.seeds[matches.matchesCount].seedHi.data.seedVal = copySeedHolder.seedHi.data.seedVal;
                         matches.matchesCount++;
                     }
                 }
@@ -292,5 +246,65 @@ void calculateSeeds() {
     if ((mainSeedHolder.seedLo.data.seedVal | mainSeedHolder.seedHi.data.seedVal) == 0LL) {
         mainSeedHolder.seedLo.data.seedVal = 0x6a09e667f3bcc909LL;
         mainSeedHolder.seedHi.data.seedVal = 7640891576956012809LL;
+    }
+}
+
+void calculatorUse() {
+    
+    const char *enchantNameArray = "Protection;Fire_Protection;Feather_Falling;Blast_Protection;Projectile_Protection;Respiration;Aqua_Affinity;Thorns;Depth_Strider;Sharpness;Smite;Bane_of_Arthropods;Knockback;Fire_Aspect;Looting;Sweeping_Edge;Efficiency;Silk_Touch;Unbreaking;Fortune;Power;Punch;Flame;Infinity;Luck_of_the_Sea;Lure;Loyalty;Impaling;Riptide;Channeling;Multishot;Quick_Charge;Piercing;Density;Breach;Lunge;Curse_of_Binding;Curse_of_Vanishing;Frost_Walker;Mending";
+    
+    DrawText("Insert Desired Trade", 100, 50, 20, BLACK);
+    
+    GuiListView((Rectangle){20, 200, 240, 32*3}, enchantNameArray, &scrollIndex, &selectedEnchant);
+    
+    GuiSpinner((Rectangle){300, 200, 128, 32}, "Max Price", &selectedPrice, 5, 64, true);
+    
+    GuiSpinner((Rectangle){460, 200, 128, 32}, "Level", &selectedLevel, 1, 5, false);
+    
+    GuiCheckBox((Rectangle){600/2-240, 200+120, 32, 32}, "Save Log", &saveLog);
+    
+    if (GuiButton((Rectangle){600/2, 200+120, 64, 32}, "Search")) {
+        copySeedHolder = mainSeedHolder;
+        advancesToDesiredTrade = -1;
+        
+        logHolderIndex = 0;
+        for (int i = 1; i<=50000; ++i) { 
+            if (findNextTrade(&copySeedHolder, &trade)) {
+                char *append = TextFormat("Iteration %d: Ench %s, Lvl %d, Price %d\n", i, enchantments[trade.rolledEnch].name, trade.rolledLevel, trade.rolledPrice);
+                TextAppend(logHolder, append, &logHolderIndex);
+                
+                if (trade.rolledEnch == selectedEnchant && trade.rolledLevel == selectedLevel && trade.rolledPrice <= selectedPrice) {
+                    TraceLog(LOG_INFO, TextFormat("Iteration %d: Ench %s, Lvl %d, Price %d", i, enchantments[trade.rolledEnch].name, trade.rolledLevel, trade.rolledPrice));
+                    advancesToDesiredTrade = i;
+                    break;
+                }
+            }
+            else {
+                char *append = TextFormat("Iteration %d: None\n", i);
+                TextAppend(logHolder, append, &logHolderIndex);
+            }
+        }
+        if (saveLog) {
+            if (SaveFileText("log.txt", logHolder)) {
+                #if defined(PLATFORM_WEB)
+                    emscripten_run_script(TextFormat("saveFileFromMEMFSToDisk('%s','%s')", "log.txt", GetFileName("log.txt")));
+                #endif
+            }
+        }
+    }
+    
+    if (advancesToDesiredTrade > 0) {
+        if (GuiButton((Rectangle){600/2 + 128, 200+120, 64, 32}, "Done")) {
+            mainSeedHolder = copySeedHolder;
+            advancesToDesiredTrade = 0;
+            
+        }
+    }
+    
+    if (advancesToDesiredTrade == -1) {
+        DrawText("Trade Not Found In 50000 Advances", 100, 150, 20, BLACK);
+    }
+    else {
+        DrawText(TextFormat("Advances Required %d", advancesToDesiredTrade), 100, 150, 20, BLACK);
     }
 }
