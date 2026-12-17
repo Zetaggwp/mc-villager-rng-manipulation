@@ -109,6 +109,10 @@ int main() {
         
         DrawText("Made by Zetaggwp", 10, 10, 10, BLACK);
         
+        DrawText("If You Notice Something Odd", 10, 360, 10, RED);
+        DrawText("Please Report Issues On Github", 10, 380, 10, RED);
+        
+        
         if (!sequenceFileLoaded && !seedInputted) {
             DrawText("Drop your file", 128, 100, 20, BLACK);
             DrawText("Or input your seed manually", 128, 100+60, 20, BLACK);
