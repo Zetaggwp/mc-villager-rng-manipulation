@@ -154,12 +154,21 @@ void findExactSeeds() {
     DrawText("Insert Observed Trade", 100, 50, 20, BLACK);
     
     if (failedToFindSeed) {
-        DrawText("Seed Not Found, Try Again", 100, 150, 20, BLACK);
+        DrawText("Seed Not Found, Try Again", 100, 70, 20, BLACK);
     }
     
-    if (matches.matchesCount != 0) DrawText(TextFormat("Possible Seeds %d", matches.matchesCount), 100, 150, 20, BLACK);
+    if (matches.matchesCount != 0) DrawText(TextFormat("Possible Seeds %d", matches.matchesCount), 100, 70, 20, BLACK);
     
-    GuiListView((Rectangle){20, 200, 240, 32*3}, enchantNameArray, &scrollIndex, &selectedEnchant);
+    if (GuiButton((Rectangle){20, 200-64, 240, 32}, "Up")) {
+        --scrollIndex;
+        if (scrollIndex < 0) scrollIndex = 0;
+    }
+    if (GuiButton((Rectangle){20, 200+64, 240, 32}, "Down")) {
+        ++scrollIndex;
+        if (scrollIndex > Mending-2) scrollIndex = Mending-2;
+    }
+    
+    GuiListView((Rectangle){20, 200-32, 240, 32*3}, enchantNameArray, &scrollIndex, &selectedEnchant);
     
     GuiSpinner((Rectangle){300, 200, 128, 32}, "Price", &selectedPrice, 5, 64, true);
     
@@ -271,7 +280,16 @@ void calculatorUse() {
     
     DrawText("Insert Desired Trade", 100, 50, 20, BLACK);
     
-    GuiListView((Rectangle){20, 200, 240, 32*3}, enchantNameArray, &scrollIndex, &selectedEnchant);
+    if (GuiButton((Rectangle){20, 200-64, 240, 32}, "Up")) {
+        --scrollIndex;
+        if (scrollIndex < 0) scrollIndex = 0;
+    }
+    if (GuiButton((Rectangle){20, 200+64, 240, 32}, "Down")) {
+        ++scrollIndex;
+        if (scrollIndex > Mending-2) scrollIndex = Mending-2;
+    }
+    
+    GuiListView((Rectangle){20, 200-32, 240, 32*3}, enchantNameArray, &scrollIndex, &selectedEnchant);
     
     GuiSpinner((Rectangle){300, 200, 128, 32}, "Max Price", &selectedPrice, 5, 64, true);
     
@@ -317,9 +335,9 @@ void calculatorUse() {
     }
     
     if (advancesToDesiredTrade == -1) {
-        DrawText("Trade Not Found In 50000 Advances", 100, 150, 20, BLACK);
+        DrawText("Trade Not Found In 50000 Advances", 100, 70, 20, BLACK);
     }
     else if (advancesToDesiredTrade > 0) {
-        DrawText(TextFormat("Advances Required %d", advancesToDesiredTrade), 100, 150, 20, BLACK);
+        DrawText(TextFormat("Advances Required %d", advancesToDesiredTrade), 100, 70, 20, BLACK);
     }
 }                                
