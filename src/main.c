@@ -1,6 +1,6 @@
 #include <raylib.h>
 #define RAYGUI_IMPLEMENTATION
-#include <raygui.h>
+#include "external/raygui_modified.h"
 #undef RAYGUI_IMPLEMENTATION
 #include <stdlib.h>
 
