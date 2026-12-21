@@ -132,6 +132,7 @@ int main() {
         else if (!sequenceFileLoaded && !seedInputted) {
             int textX = GetScreenWidth()/2-MeasureText("Input your seed", 20);
             DrawText("Input your seed", textX, GetScreenHeight()/2-32, 20, BLACK);
+            DrawText("Or You Can Use The random_sequences.dat file", GetScreenWidth()/2-MeasureText("Or You Can Use The random_sequences.dat file", 10)/2, GetScreenHeight()-32, 10, BLACK);
             
             GuiTextBox((Rectangle){textX, GetScreenHeight()/2, 256, 32}, seedText, 32, true);
             
