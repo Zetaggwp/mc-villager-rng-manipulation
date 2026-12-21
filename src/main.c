@@ -8,20 +8,28 @@
     #include <emscripten/emscripten.h>
 #endif
 
+int selectedEnchant = 0;
+int selectedPrice = 0;
+int selectedLevel = 0;
+
 #include "xoroshiro128++.c"
 #include "trade.c"
 #include "search.c"
 
-void calculatorUse();
+#define GUI_FILTERED_LISTVIEW_IMPLEMENTATION
+#include "gui_filtered_listview.h"
+#undef GUI_FILTERED_LISTVIEW_IMPLEMENTATION
+#include "filtered_listview_defs.h"
+
+
+void neoCalculatorUse();
 void calculateSeeds();
 void findExactSeeds();
 
 int64_t inputtedSeedValue = 0;
 
 int scrollIndex = 0;
-int selectedEnchant = 0;
-int selectedPrice = 0;
-int selectedLevel = 0;
+
 struct SeedHolder mainSeedHolder = {0};
 struct SeedHolder copySeedHolder = {0};
 struct Trade trade = {0};
@@ -33,6 +41,7 @@ char logHolder[10*1024*1024] = {0};
 int logHolderIndex = 0;
 
 bool seedInputted = false;
+bool invalidSeedInputted = false;
 char seedText[32] = {0};
 bool editText = false;
 
@@ -40,7 +49,10 @@ bool exactSeedFound = false;
 bool failedToFindSeed = false;
 
 int advancesToDesiredTrade = 0;
-bool saveLog = false;
+bool anyPrice = false;
+bool forceMaxLevel = false;
+
+struct FilteredListViewState enchantmentsListViewState = {0};
 
 struct SeedHolderMatches {
     struct SeedHolder seeds[1024];
@@ -52,14 +64,12 @@ struct SeedHolderMatches matches = {0};
 int main() {
     //!- Window Initialization
     SetTargetFPS(60);
-    InitWindow(600, 400, "Villager RNG Manipulation");
-    
-    
-    
+    InitWindow(800, 600, "Villager RNG Manipulation");
     //SetWindowState(FLAG_FULLSCREEN_MODE);
     //-!
     SetExitKey(KEY_NULL);
     
+    InitEnchantmentsListViewState(&enchantmentsListViewState);
     
     while (!WindowShouldClose()) {
         if (!sequenceFileLoaded && !seedInputted) {
@@ -68,78 +78,80 @@ int main() {
                 
                 if (droppedFiles.count == 1) // Only support one file dropped
                 {
-                    if (IsFileExtension(droppedFiles.paths[0], ".txt")) {
-                        char *str = LoadFileText(droppedFiles.paths[0]);
-                        if (TextLength(str) < 32) {
-                            TextCopy(seedText, str);
+                    fileData = LoadFileData(droppedFiles.paths[0], &readBytes);
+                    
+                    int textAt = findByteSequence(fileData, readBytes, "librarian/level_1", TextLength("librarian/level_1"));
+                    if (textAt != -1) {
+                        textAt += 0x1E;
+                        for (int i = 7; i>=0; --i) {   
+                            mainSeedHolder.seedLo.data.seedArr[i] = fileData[textAt++];
                         }
-                        UnloadFileText(str);
+                        
+                        for (int i = 7; i>=0; --i) {   
+                            mainSeedHolder.seedHi.data.seedArr[i] = fileData[textAt++];
+                        }
+                        sequenceFileLoaded = true;
+                        UnloadFileData(fileData);
                     }
                     else {
-                        
-                        fileData = LoadFileData(droppedFiles.paths[0], &readBytes);
-                        
-                        int textAt = findByteSequence(fileData, readBytes, "librarian/level_1", TextLength("librarian/level_1"));
-                        if (textAt != -1) {
-                            textAt += 0x1E;
-                            for (int i = 7; i>=0; --i) {   
-                                mainSeedHolder.seedLo.data.seedArr[i] = fileData[textAt++];
-                            }
-                            
-                            for (int i = 7; i>=0; --i) {   
-                                mainSeedHolder.seedHi.data.seedArr[i] = fileData[textAt++];
-                            }
-                            sequenceFileLoaded = true;
-                            UnloadFileData(fileData);
-                        }
-                        else {
-                            sequenceFileLoaded = false;
-                        }
-                        
+                        sequenceFileLoaded = false;
                     }
+                    
                 }
-                
                 UnloadDroppedFiles(droppedFiles);    // Unload filepaths from memory
             }
+            
         }
         
+        if (!sequenceFileLoaded && !seedInputted && IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_V)) {
+            #if defined(PLATFORM_WEB)
+                char *str = emscripten_run_script_string(TextFormat("prompt('%s','%s')", "Workaround: Paste Seed Here", ""));
+                if (TextLength(str) < 32) {
+                    TextCopy(seedText, str);
+                }
+            #endif
+        }
         
         BeginDrawing();
         ClearBackground(RAYWHITE);
         
         DrawText("Made by Zetaggwp", 10, 10, 10, BLACK);
+        DrawText("A UI Update is in the works", 10, 30, 10, BLACK);
         
-        DrawText("If You Notice Something Odd", 10, 360, 10, RED);
-        DrawText("Please Report Issues On Github", 10, 380, 10, RED);
+        DrawText("If You Notice Something Odd", 10, GetScreenHeight()-40, 10, RED);
+        DrawText("Please Report Issues On Github", 10, GetScreenHeight()-20, 10, RED);
         
-        
-        if (!sequenceFileLoaded && !seedInputted) {
-            DrawText("Drop your file", 128, 100, 20, BLACK);
-            DrawText("Or input your seed manually", 128, 100+60, 20, BLACK);
+        if (invalidSeedInputted) {
+            int boxX = 0, boxY = 0;
+            boxX = GetScreenWidth()/2-320/2;
+            boxY = GetScreenHeight()/2-160/2;
+            int pressed = -1;
+            GuiMessageBox((Rectangle){boxX, boxY, 320, 160}, "Warning", "Text Seeds Currently Not Supported", "Understood", &pressed);
+            if (pressed != -1) invalidSeedInputted = false;
+        }
+        else if (!sequenceFileLoaded && !seedInputted) {
+            int textX = GetScreenWidth()/2-MeasureText("Input your seed", 20);
+            DrawText("Input your seed", textX, GetScreenHeight()/2-32, 20, BLACK);
             
-            DrawText("To paste Seed, drop TXT File", 128, 10, 10, BLACK);
-            DrawText("With Written Seed In it. Sorry", 128, 40, 10, BLACK);
+            GuiTextBox((Rectangle){textX, GetScreenHeight()/2, 256, 32}, seedText, 32, true);
             
-            GuiTextBox((Rectangle){100, 100+120, 320, 32}, seedText, 32, true);
-            
-            if (GuiButton((Rectangle){100, 100+160, 32, 32}, "Send")) {
+            if (GuiButton((Rectangle){textX+256+32, GetScreenHeight()/2, 32, 32}, "Send")) {
                 char *ptr = NULL;
                 inputtedSeedValue = strtoll(seedText, &ptr, 10);
-                TraceLog(LOG_INFO, TextFormat("%lld", inputtedSeedValue));
                 if (seedText != ptr) {
                     calculateSeeds();
                     seedInputted = true;
                 }
+                else {
+                    invalidSeedInputted = true;
+                }
             }
         }
-        else if (sequenceFileLoaded) {
-            calculatorUse();
+        else if (sequenceFileLoaded || exactSeedFound) {
+            neoCalculatorUse();
         }
         else if (seedInputted && !exactSeedFound) {
             findExactSeeds();
-        }
-        else if (exactSeedFound) {
-            calculatorUse();
         }
         
         EndDrawing();
@@ -149,40 +161,38 @@ int main() {
 
 void findExactSeeds() {
     
-    const char *enchantNameArray = "Protection;Fire_Protection;Feather_Falling;Blast_Protection;Projectile_Protection;Respiration;Aqua_Affinity;Thorns;Depth_Strider;Sharpness;Smite;Bane_of_Arthropods;Knockback;Fire_Aspect;Looting;Sweeping_Edge;Efficiency;Silk_Touch;Unbreaking;Fortune;Power;Punch;Flame;Infinity;Luck_of_the_Sea;Lure;Loyalty;Impaling;Riptide;Channeling;Multishot;Quick_Charge;Piercing;Density;Breach;Lunge;Curse_of_Binding;Curse_of_Vanishing;Frost_Walker;Mending";
-    
-    DrawText("Insert Observed Trade", 100, 50, 20, BLACK);
+    int textX = GetScreenWidth()/2-MeasureText("Insert Observed Trade", 20)/2;
+    DrawText("Insert Observed Trade", textX, GetScreenHeight()/2-128, 20, BLACK);
     
     if (failedToFindSeed) {
-        DrawText("Seed Not Found, Try Again", 100, 70, 20, BLACK);
+        DrawText("Seed Not Found, Try Again", textX, GetScreenHeight()/2-96, 20, BLACK);
     }
     
-    if (matches.matchesCount != 0) DrawText(TextFormat("Possible Seeds %d", matches.matchesCount), 100, 70, 20, BLACK);
+    if (matches.matchesCount != 0) DrawText(TextFormat("Possible Seeds %d", matches.matchesCount), textX, GetScreenHeight()/2-96, 20, BLACK);
     
-    if (GuiButton((Rectangle){20, 200-64, 240, 32}, "Up")) {
-        --scrollIndex;
-        if (scrollIndex < 0) scrollIndex = 0;
+    DrawText("Enchantment", GetScreenWidth()/2-MeasureText("Insert Observed Trade", 20),GetScreenHeight()/2-48, 10, GRAY);
+    GuiFilteredListView(&enchantmentsListViewState);
+    
+    int minPrice = (2 + 3 * selectedLevel);
+    int maxPrice = (2 + (5 + selectedLevel * 10) + 3 * selectedLevel) - 1;
+    if (enchantments[selectedEnchant].doublePrice) {
+        minPrice *= 2;
+        maxPrice *= 2;
     }
-    if (GuiButton((Rectangle){20, 200+64, 240, 32}, "Down")) {
-        ++scrollIndex;
-        if (scrollIndex > Mending-2) scrollIndex = Mending-2;
-    }
     
-    GuiListView((Rectangle){20, 200-32, 240, 32*3}, enchantNameArray, &scrollIndex, &selectedEnchant);
+    DrawText("Price", textX+96,GetScreenHeight()/2-48, 10, GRAY);
+    GuiSpinner((Rectangle){textX+96, GetScreenHeight()/2-32, 128, 32}, NULL, &selectedPrice, minPrice, maxPrice, true);
     
-    GuiSpinner((Rectangle){300, 200, 128, 32}, "Price", &selectedPrice, 5, 64, true);
+    DrawText("Level", textX+160+128,GetScreenHeight()/2-48, 10, GRAY);
+    GuiSpinner((Rectangle){textX+160+128,GetScreenHeight()/2-32, 128, 32}, NULL, &selectedLevel, 1, enchantments[selectedEnchant].maxLvl, false);
     
-    GuiSpinner((Rectangle){460, 200, 128, 32}, "Level", &selectedLevel, 1, 5, false);
-    
-    if (matches.matchesCount != 0) {
-        if (GuiButton((Rectangle){600/2 - 128, 200+120, 64, 32}, "None")) {
-            for (int i = 0; i<matches.matchesCount; ++i) {
-                findNextTrade(&matches.seeds[i], &trade);
-            }
+    if (GuiButton((Rectangle){textX + 64, GetScreenHeight()/2+64, 64, 32}, "No Book")) {
+        for (int i = 0; i<matches.matchesCount; ++i) {
+            findNextTrade(&matches.seeds[i], &trade);
         }
     }
     
-    if (GuiButton((Rectangle){600/2, 200+120, 64, 32}, "Match")) {
+    if (GuiButton((Rectangle){textX + 192, GetScreenHeight()/2+64, 64, 32}, "Match Book")) {
         if (matches.matchesCount == 0) {
             failedToFindSeed = false;
             copySeedHolder = mainSeedHolder;
@@ -274,30 +284,44 @@ void calculateSeeds() {
     }
 }
 
-void calculatorUse() {
+void neoCalculatorUse() {
+    int textX = GetScreenWidth()/2-MeasureText("Insert Desired Trade", 20)/2;
+    DrawText("Insert Desired Trade", textX, GetScreenHeight()/2-128, 20, BLACK);
     
-    const char *enchantNameArray = "Protection;Fire_Protection;Feather_Falling;Blast_Protection;Projectile_Protection;Respiration;Aqua_Affinity;Thorns;Depth_Strider;Sharpness;Smite;Bane_of_Arthropods;Knockback;Fire_Aspect;Looting;Sweeping_Edge;Efficiency;Silk_Touch;Unbreaking;Fortune;Power;Punch;Flame;Infinity;Luck_of_the_Sea;Lure;Loyalty;Impaling;Riptide;Channeling;Multishot;Quick_Charge;Piercing;Density;Breach;Lunge;Curse_of_Binding;Curse_of_Vanishing;Frost_Walker;Mending";
     
-    DrawText("Insert Desired Trade", 100, 50, 20, BLACK);
+    DrawText("Enchantment", GetScreenWidth()/2-MeasureText("Insert Desired Trade", 20),GetScreenHeight()/2-48, 10, GRAY);
+    GuiFilteredListView(&enchantmentsListViewState);
     
-    if (GuiButton((Rectangle){20, 200-64, 240, 32}, "Up")) {
-        --scrollIndex;
-        if (scrollIndex < 0) scrollIndex = 0;
+    int minPrice = (2 + 3 * selectedLevel);
+    int maxPrice = (2 + (5 + selectedLevel * 10) + 3 * selectedLevel) - 1;
+    if (enchantments[selectedEnchant].doublePrice) {
+        minPrice *= 2;
+        maxPrice *= 2;
     }
-    if (GuiButton((Rectangle){20, 200+64, 240, 32}, "Down")) {
-        ++scrollIndex;
-        if (scrollIndex > Mending-2) scrollIndex = Mending-2;
+    
+    DrawText("Max Price", textX+96,GetScreenHeight()/2-48, 10, GRAY);
+    
+    if (!anyPrice) {
+        GuiSpinner((Rectangle){textX+96, GetScreenHeight()/2-32, 128, 32}, NULL, &selectedPrice, minPrice, maxPrice, true);
+    }
+    else {
+        selectedPrice = 64;
     }
     
-    GuiListView((Rectangle){20, 200-32, 240, 32*3}, enchantNameArray, &scrollIndex, &selectedEnchant);
+    GuiCheckBox((Rectangle){textX+96, GetScreenHeight()/2, 32, 32}, "Any Price", &anyPrice);
     
-    GuiSpinner((Rectangle){300, 200, 128, 32}, "Max Price", &selectedPrice, 5, 64, true);
+    DrawText("Level", textX+160+128,GetScreenHeight()/2-48, 10, GRAY);
     
-    GuiSpinner((Rectangle){460, 200, 128, 32}, "Level", &selectedLevel, 1, 5, false);
+    if (!forceMaxLevel) {
+        GuiSpinner((Rectangle){textX+160+128,GetScreenHeight()/2-32, 128, 32}, NULL, &selectedLevel, 1, enchantments[selectedEnchant].maxLvl, false);
+    }
+    else {
+        selectedLevel = enchantments[selectedEnchant].maxLvl;
+    }
     
-    GuiCheckBox((Rectangle){600/2-240, 200+120, 32, 32}, "Save Log", &saveLog);
+    GuiCheckBox((Rectangle){textX+160+128,GetScreenHeight()/2, 32, 32}, "Force Max Lvl", &forceMaxLevel);
     
-    if (GuiButton((Rectangle){600/2, 200+120, 64, 32}, "Search")) {
+    if (GuiButton((Rectangle){textX + 64, GetScreenHeight()/2+64, 64, 32}, "Search")) {
         copySeedHolder = mainSeedHolder;
         advancesToDesiredTrade = -1;
         
@@ -318,26 +342,26 @@ void calculatorUse() {
                 TextAppend(logHolder, append, &logHolderIndex);
             }
         }
-        if (saveLog) {
+        /*if (saveLog) {
             if (SaveFileText("log.txt", logHolder)) {
                 #if defined(PLATFORM_WEB)
                     emscripten_run_script(TextFormat("saveFileFromMEMFSToDisk('%s','%s')", "log.txt", GetFileName("log.txt")));
                 #endif
             }
-        }
+        }*/
     }
     
     if (advancesToDesiredTrade > 0) {
-        if (GuiButton((Rectangle){600/2 + 128, 200+120, 64, 32}, "Done")) {
+        if (GuiButton((Rectangle){textX + 192, GetScreenHeight()/2+64, 64, 32}, "Done")) {
             mainSeedHolder = copySeedHolder;
-            advancesToDesiredTrade = 0;
+            advancesToDesiredTrade = 0;        
         }
     }
     
     if (advancesToDesiredTrade == -1) {
-        DrawText("Trade Not Found In 50000 Advances", 100, 70, 20, BLACK);
+        DrawText("Trade Not Found In 50000 Advances",  textX, GetScreenHeight()/2-96, 20, BLACK);
     }
     else if (advancesToDesiredTrade > 0) {
-        DrawText(TextFormat("Advances Required %d", advancesToDesiredTrade), 100, 70, 20, BLACK);
+        DrawText(TextFormat("Advances Required %d", advancesToDesiredTrade), textX, GetScreenHeight()/2-96, 20, BLACK);
     }
-}                                
+}
