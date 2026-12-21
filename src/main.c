@@ -22,7 +22,7 @@ int selectedLevel = 0;
 #include "filtered_listview_defs.h"
 
 
-void neoCalculatorUse();
+void calculatorUse();
 void calculateSeeds();
 void findExactSeeds();
 
@@ -45,10 +45,12 @@ bool invalidSeedInputted = false;
 char seedText[32] = {0};
 bool editText = false;
 
+bool openFindingSeedHelp = false;
 bool exactSeedFound = false;
 bool failedToFindSeed = false;
 
 int advancesToDesiredTrade = 0;
+bool openCalculatorUseHelp = false;
 bool anyPrice = false;
 bool forceMaxLevel = false;
 
@@ -129,6 +131,29 @@ int main() {
             GuiMessageBox((Rectangle){boxX, boxY, 320, 160}, "Warning", "Text Seeds Currently Not Supported", "Understood", &pressed);
             if (pressed != -1) invalidSeedInputted = false;
         }
+        else if (openFindingSeedHelp) {
+            int boxX = 0, boxY = 0;
+            boxX = GetScreenWidth()/2-480/2;
+            boxY = GetScreenHeight()/2-240/2;
+            int pressed = -1;
+            GuiMessageBox((Rectangle){boxX, boxY, 480, 240}, "Info", "First, roll some lecterns and\n input the observed trades.\nIf you don't get a book, hit No Book,\n else, input the enchantment, base price and level and hit Match Book.\n\nIf \"Seed Not Found pops up\", repeat, as you made a mistake,\nelse, continue doing it until the tool tells you to \"Input Desired Trade\".", "Understood", &pressed);
+            if (pressed != -1) openFindingSeedHelp = false;
+        }
+        else if (openCalculatorUseHelp) {
+            int boxX = 0, boxY = 0;
+            boxX = GetScreenWidth()/2-480/2;
+            boxY = GetScreenHeight()/2-240/2;
+            int pressed = -1;
+            GuiMessageBox((Rectangle){boxX, boxY, 480, 240}, "Info", "Select the enchantment, maximum\n price (or any), and desired level, then hit search.\nThe tool will tell you how many times to advance RNG.\nAfter you advance RNG in-game the desired amount, hit Done.\n\nTo know how to advance RNG, watch https://youtu.be/V3pIAZmhOhI", "Understood;Copy link", &pressed);
+            if (pressed != -1) {
+                openCalculatorUseHelp = false;
+                if (pressed == 2) {
+                    #if defined(PLATFORM_WEB)
+                        emscripten_run_script(TextFormat("alert('%s')", "Workaround: Copy Link Here https://youtu.be/V3pIAZmhOhI"));
+                    #endif
+                }
+            }
+        }
         else if (!sequenceFileLoaded && !seedInputted) {
             int textX = GetScreenWidth()/2-MeasureText("Input your seed", 20);
             DrawText("Input your seed", textX, GetScreenHeight()/2-32, 20, BLACK);
@@ -149,10 +174,14 @@ int main() {
             }
         }
         else if (sequenceFileLoaded || exactSeedFound) {
-            neoCalculatorUse();
+            if (!openCalculatorUseHelp) {
+                calculatorUse();
+            }
         }
         else if (seedInputted && !exactSeedFound) {
-            findExactSeeds();
+            if (!openFindingSeedHelp) {
+                findExactSeeds();
+            }
         }
         
         EndDrawing();
@@ -161,6 +190,10 @@ int main() {
 }
 
 void findExactSeeds() {
+    
+    if (GuiButton((Rectangle){GetScreenWidth()-32-10, 10, 32, 32}, "?")) {
+        openFindingSeedHelp = true;
+    }
     
     int textX = GetScreenWidth()/2-MeasureText("Insert Observed Trade", 20)/2;
     DrawText("Insert Observed Trade", textX, GetScreenHeight()/2-128, 20, BLACK);
@@ -285,10 +318,13 @@ void calculateSeeds() {
     }
 }
 
-void neoCalculatorUse() {
+void calculatorUse() {
     int textX = GetScreenWidth()/2-MeasureText("Insert Desired Trade", 20)/2;
     DrawText("Insert Desired Trade", textX, GetScreenHeight()/2-128, 20, BLACK);
     
+    if (GuiButton((Rectangle){GetScreenWidth()-32-10, 10, 32, 32}, "?")) {
+        openCalculatorUseHelp = true;
+    }
     
     DrawText("Enchantment", GetScreenWidth()/2-MeasureText("Insert Desired Trade", 20),GetScreenHeight()/2-48, 10, GRAY);
     GuiFilteredListView(&enchantmentsListViewState);
@@ -345,9 +381,9 @@ void neoCalculatorUse() {
         }
         /*if (saveLog) {
             if (SaveFileText("log.txt", logHolder)) {
-                #if defined(PLATFORM_WEB)
-                    emscripten_run_script(TextFormat("saveFileFromMEMFSToDisk('%s','%s')", "log.txt", GetFileName("log.txt")));
-                #endif
+            #if defined(PLATFORM_WEB)
+            emscripten_run_script(TextFormat("saveFileFromMEMFSToDisk('%s','%s')", "log.txt", GetFileName("log.txt")));
+            #endif
             }
         }*/
     }
